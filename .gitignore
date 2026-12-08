@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Environment variables
+.env
+frontend/.env
+
+# Hardhat build artifacts & cache
+cache/
+artifacts/
+typechain-types/
+
+# Frontend build output
+frontend/dist/
+frontend/build/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

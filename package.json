@@ -1,0 +1,29 @@
+{
+  "name": "lor-dapp",
+  "version": "1.0.0",
+  "description": "Decentralized Letter of Recommendation (LoR) DApp using Hardhat, Solidity, Sepolia, and React + ethers.js",
+  "main": "hardhat.config.js",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
+    "verify:sepolia": "hardhat run scripts/verify.js --network sepolia"
+  },
+  "keywords": [
+    "ethereum",
+    "solidity",
+    "hardhat",
+    "dapp",
+    "react",
+    "ethers"
+  ],
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "dotenv": "^17.3.1",
+    "hardhat": "^2.22.18"
+  }
+}
