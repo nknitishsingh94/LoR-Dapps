@@ -117,6 +117,8 @@ export default function App() {
   const [addressInput, setAddressInput] = useState(() => resolveDefaultAddress(null));
   const [showContractEditor, setShowContractEditor] = useState(false);
   const [showTestGuide, setShowTestGuide] = useState(false);
+  const [showNetworkMenu, setShowNetworkMenu] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [eip6963MetaMask, setEip6963MetaMask] = useState(null);
   const [contractDeployed, setContractDeployed] = useState(false);
   const [copiedAddr, setCopiedAddr] = useState(false);
@@ -361,6 +363,8 @@ export default function App() {
   const openWorkspaceTab = (tab) => {
     setActiveTab(tab);
     setViewMode("app");
+    setShowMobileMenu(false);
+    setShowNetworkMenu(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -807,134 +811,265 @@ export default function App() {
   );
 
   return (
-    <div className={`min-vh-100 d-flex flex-column ${viewMode === "app" ? "mm-app-bg" : ""}`}>
-      {/* Sticky MetaMask-Inspired Single-Row Navbar */}
-      <nav className="navbar mm-navbar py-2">
-        <div className="container-fluid px-3 px-lg-5 d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <button
-            type="button"
-            className="btn p-0 border-0 bg-transparent d-flex align-items-center gap-2 text-start"
-            onClick={() => setViewMode("landing")}
-          >
-            <LoRCrestLogo size={34} />
-            <span className="fw-bold font-display fs-5 text-dark text-nowrap">
-              Letter of <span className="mm-orange-accent">Recommendation</span>
-            </span>
-          </button>
-
-          <div className="mm-nav-group d-none d-md-inline-flex">
+    <div
+      className={`min-vh-100 d-flex flex-column mm-page-offset ${
+        viewMode === "app" ? "mm-app-bg" : ""
+      }`}
+    >
+      {/* Fixed Centered Boxed Navbar */}
+      <header className="mm-navbar-shell">
+        <nav className="mm-navbar-box">
+          <div className="d-flex align-items-center justify-content-between gap-2 flex-nowrap">
+            {/* Brand */}
             <button
               type="button"
-              className={`mm-nav-link ${viewMode === "landing" ? "active" : ""}`}
-              onClick={() => setViewMode("landing")}
+              className="btn p-0 border-0 bg-transparent d-flex align-items-center gap-2 text-start flex-shrink-0"
+              onClick={() => {
+                setViewMode("landing");
+                setShowMobileMenu(false);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
             >
-              Home
-            </button>
-            <button
-              type="button"
-              className={`mm-nav-link ${
-                viewMode === "app" && activeTab === "dashboard" ? "active" : ""
-              }`}
-              onClick={() => openWorkspaceTab("dashboard")}
-            >
-              Explorer
-            </button>
-            <button
-              type="button"
-              className={`mm-nav-link ${
-                viewMode === "app" && activeTab === "student" ? "active" : ""
-              }`}
-              onClick={() => openWorkspaceTab("student")}
-            >
-              Student
-            </button>
-            <button
-              type="button"
-              className={`mm-nav-link ${
-                viewMode === "app" && activeTab === "faculty" ? "active" : ""
-              }`}
-              onClick={() => openWorkspaceTab("faculty")}
-            >
-              Faculty
-            </button>
-            <button
-              type="button"
-              className={`mm-nav-link ${
-                viewMode === "app" && activeTab === "admin" ? "active" : ""
-              }`}
-              onClick={() => openWorkspaceTab("admin")}
-            >
-              Admin
-            </button>
-          </div>
-
-          <div className="d-flex flex-wrap align-items-center gap-2">
-            <button
-              type="button"
-              className={`btn btn-sm ${showTestGuide ? "btn-mm-dark" : "btn-mm-outline"}`}
-              onClick={() => setShowTestGuide((prev) => !prev)}
-            >
-              How to Test
-            </button>
-
-            {chainId && (
-              <span className="wallet-pill d-inline-flex align-items-center gap-2 small text-dark fw-medium">
-                <span
-                  className="pulse-dot"
-                  style={{
-                    background: contractDeployed ? "#10b981" : "#f59e0b",
-                  }}
-                />
-                <span>{networkName}</span>
+              <LoRCrestLogo size={32} />
+              <span className="fw-bold font-display fs-6 text-dark text-nowrap">
+                Letter of <span className="mm-orange-accent">Recommendation</span>
               </span>
-            )}
+            </button>
 
-            {getInjectedMetaMask(eip6963MetaMask) && Number(chainId) !== LOCALHOST_CHAIN_ID && (
+            {/* Center Nav Links (Desktop) */}
+            <div className="mm-nav-group d-none d-lg-inline-flex flex-shrink-0">
               <button
                 type="button"
-                className="btn btn-mm-outline btn-sm"
-                onClick={switchToLocalhost}
-                title="Add or switch MetaMask to local Hardhat node (Chain ID 31337)"
+                className={`mm-nav-link ${viewMode === "landing" ? "active" : ""}`}
+                onClick={() => {
+                  setViewMode("landing");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
               >
-                Use Hardhat (31337)
+                Home
               </button>
-            )}
-
-            {getInjectedMetaMask(eip6963MetaMask) && !isSepolia && (
               <button
                 type="button"
-                className="btn btn-mm-outline btn-sm"
-                onClick={switchToSepolia}
+                className={`mm-nav-link ${
+                  viewMode === "app" && activeTab === "dashboard" ? "active" : ""
+                }`}
+                onClick={() => openWorkspaceTab("dashboard")}
               >
-                Use Sepolia
+                Explorer
               </button>
-            )}
+              <button
+                type="button"
+                className={`mm-nav-link ${
+                  viewMode === "app" && activeTab === "student" ? "active" : ""
+                }`}
+                onClick={() => openWorkspaceTab("student")}
+              >
+                Student
+              </button>
+              <button
+                type="button"
+                className={`mm-nav-link ${
+                  viewMode === "app" && activeTab === "faculty" ? "active" : ""
+                }`}
+                onClick={() => openWorkspaceTab("faculty")}
+              >
+                Faculty
+              </button>
+              <button
+                type="button"
+                className={`mm-nav-link ${
+                  viewMode === "app" && activeTab === "admin" ? "active" : ""
+                }`}
+                onClick={() => openWorkspaceTab("admin")}
+              >
+                Admin
+              </button>
+            </div>
 
-            {account ? (
-              <div className="wallet-pill d-flex align-items-center gap-2 text-dark">
-                <span className="mono-address fw-semibold">{formatAddress(account)}</span>
-                {isOwner && (
-                  <span className="badge rounded-pill" style={{ background: "#F6851B" }}>
-                    Owner
-                  </span>
-                )}
-                {isApprover && <span className="badge rounded-pill bg-success">Approver</span>}
-                {!isOwner && !isApprover && (
-                  <span className="badge rounded-pill bg-dark">Student</span>
+            {/* Right Controls */}
+            <div className="d-flex align-items-center gap-2 flex-shrink-0">
+              <button
+                type="button"
+                className={`btn btn-sm d-none d-md-inline-flex ${
+                  showTestGuide ? "btn-mm-dark" : "btn-mm-outline"
+                }`}
+                onClick={() => {
+                  setShowTestGuide((prev) => !prev);
+                  setShowNetworkMenu(false);
+                }}
+              >
+                How to Test
+              </button>
+
+              {/* Network Switcher Dropdown Pill */}
+              <div className="position-relative d-none d-sm-block">
+                <button
+                  type="button"
+                  className="wallet-pill d-inline-flex align-items-center gap-2 small text-dark fw-semibold"
+                  onClick={() => setShowNetworkMenu((prev) => !prev)}
+                  title="Switch Ethereum Network"
+                >
+                  <span
+                    className="pulse-dot"
+                    style={{
+                      background: contractDeployed ? "#10b981" : "#f59e0b",
+                    }}
+                  />
+                  <span className="text-nowrap">{networkName || "Network"}</span>
+                  <span style={{ fontSize: "0.68rem" }}>▾</span>
+                </button>
+
+                {showNetworkMenu && (
+                  <div className="mm-network-menu">
+                    <div className="px-2 py-1 text-secondary" style={{ fontSize: "0.72rem" }}>
+                      SELECT NETWORK
+                    </div>
+                    <button
+                      type="button"
+                      className="mm-network-item"
+                      onClick={() => {
+                        setShowNetworkMenu(false);
+                        switchToLocalhost();
+                      }}
+                    >
+                      <span>Hardhat Local (31337)</span>
+                      {Number(chainId) === LOCALHOST_CHAIN_ID && (
+                        <span className="badge bg-success">Active</span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="mm-network-item"
+                      onClick={() => {
+                        setShowNetworkMenu(false);
+                        switchToSepolia();
+                      }}
+                    >
+                      <span>Sepolia Testnet</span>
+                      {isSepolia && <span className="badge bg-success">Active</span>}
+                    </button>
+                  </div>
                 )}
               </div>
-            ) : (
+
+              {account ? (
+                <div className="wallet-pill d-flex align-items-center gap-2 text-dark">
+                  <span className="mono-address fw-semibold">{formatAddress(account)}</span>
+                  {isOwner && (
+                    <span className="badge rounded-pill" style={{ background: "#F6851B" }}>
+                      Owner
+                    </span>
+                  )}
+                  {isApprover && <span className="badge rounded-pill bg-success">Approver</span>}
+                  {!isOwner && !isApprover && (
+                    <span className="badge rounded-pill bg-dark">Student</span>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-mm-orange btn-sm px-3 py-2 text-nowrap"
+                  onClick={connectWallet}
+                >
+                  Connect MetaMask
+                </button>
+              )}
+
+              {/* Mobile Menu Toggle */}
               <button
                 type="button"
-                className="btn btn-mm-orange btn-sm px-3 py-2"
-                onClick={connectWallet}
+                className="btn btn-mm-outline btn-sm d-lg-none px-2 py-1"
+                onClick={() => setShowMobileMenu((prev) => !prev)}
+                aria-label="Toggle navigation menu"
               >
-                Connect MetaMask
+                {showMobileMenu ? "✕" : "☰"}
               </button>
-            )}
+            </div>
           </div>
-        </div>
-      </nav>
+
+          {/* Mobile Collapse Drawer inside the Boxed Navbar */}
+          {showMobileMenu && (
+            <div className="d-lg-none mt-3 pt-3 border-top d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={`mm-nav-link ${viewMode === "landing" ? "active" : ""}`}
+                onClick={() => {
+                  setViewMode("landing");
+                  setShowMobileMenu(false);
+                }}
+              >
+                Home
+              </button>
+              <button
+                type="button"
+                className={`mm-nav-link ${
+                  viewMode === "app" && activeTab === "dashboard" ? "active" : ""
+                }`}
+                onClick={() => openWorkspaceTab("dashboard")}
+              >
+                Explorer
+              </button>
+              <button
+                type="button"
+                className={`mm-nav-link ${
+                  viewMode === "app" && activeTab === "student" ? "active" : ""
+                }`}
+                onClick={() => openWorkspaceTab("student")}
+              >
+                Student
+              </button>
+              <button
+                type="button"
+                className={`mm-nav-link ${
+                  viewMode === "app" && activeTab === "faculty" ? "active" : ""
+                }`}
+                onClick={() => openWorkspaceTab("faculty")}
+              >
+                Faculty
+              </button>
+              <button
+                type="button"
+                className={`mm-nav-link ${
+                  viewMode === "app" && activeTab === "admin" ? "active" : ""
+                }`}
+                onClick={() => openWorkspaceTab("admin")}
+              >
+                Admin
+              </button>
+              <button
+                type="button"
+                className="btn btn-mm-outline btn-sm"
+                onClick={() => {
+                  setShowTestGuide((prev) => !prev);
+                  setShowMobileMenu(false);
+                }}
+              >
+                How to Test
+              </button>
+              <button
+                type="button"
+                className="btn btn-mm-outline btn-sm"
+                onClick={() => {
+                  switchToLocalhost();
+                  setShowMobileMenu(false);
+                }}
+              >
+                Hardhat (31337)
+              </button>
+              <button
+                type="button"
+                className="btn btn-mm-outline btn-sm"
+                onClick={() => {
+                  switchToSepolia();
+                  setShowMobileMenu(false);
+                }}
+              >
+                Sepolia
+              </button>
+            </div>
+          )}
+        </nav>
+      </header>
 
       {/* Collapsible Step-by-Step MetaMask Test Guide */}
       {showTestGuide && (

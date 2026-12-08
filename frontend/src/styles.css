@@ -59,16 +59,64 @@ code {
   border-radius: 0.35rem;
 }
 
-/* Single-Row Sleek MetaMask Navbar */
-.mm-navbar {
-  background: rgba(251, 249, 246, 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--mm-border);
-  position: sticky;
-  top: 0;
-  z-index: 1030;
-  min-height: 72px;
+/* Fixed Centered Boxed Navbar */
+.mm-navbar-shell {
+  position: fixed;
+  top: 14px;
+  left: 0;
+  right: 0;
+  z-index: 1050;
+  padding: 0 1rem;
+  pointer-events: none;
+}
+
+.mm-navbar-box {
+  max-width: 1180px;
+  margin: 0 auto;
+  pointer-events: auto;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--mm-border);
+  border-radius: 1.25rem;
+  box-shadow: 0 12px 32px rgba(18, 19, 20, 0.08);
+  padding: 0.62rem 1.15rem;
+}
+
+.mm-page-offset {
+  padding-top: 94px;
+}
+
+.mm-network-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 220px;
+  background: #ffffff;
+  border: 1px solid var(--mm-border);
+  border-radius: 1rem;
+  box-shadow: 0 16px 36px rgba(18, 19, 20, 0.14);
+  padding: 0.45rem;
+  z-index: 1060;
+}
+
+.mm-network-item {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  border-radius: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--mm-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mm-network-item:hover {
+  background: #f2f4f6;
 }
 
 .mm-nav-group {
@@ -162,7 +210,7 @@ code {
 
 /* Full-Viewport Hero */
 .mm-hero {
-  min-height: calc(100vh - 72px);
+  min-height: calc(100vh - 94px);
   display: flex;
   flex-direction: column;
   justify-content: center;
