@@ -150,6 +150,7 @@ export default function App() {
 
   // Feedback
   const [busy, setBusy] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [uploadingIpfs, setUploadingIpfs] = useState(false);
   const [alert, setAlert] = useState(null);
 
@@ -296,10 +297,12 @@ export default function App() {
       return;
     }
     try {
-      const provider = new ethers.BrowserProvider(injected);
-      const accounts = await provider.send("eth_accounts", []);
-      const network = await provider.getNetwork();
-      const currentChainId = Number(network.chainId);
+      const [accounts, chainHex] = await Promise.all([
+        injected.request({ method: "eth_accounts" }),
+        injected.request({ method: "eth_chainId" }),
+      ]);
+      const currentChainId =
+        typeof chainHex === "string" ? parseInt(chainHex, 16) : Number(chainHex);
 
       setChainId(currentChainId);
       setNetworkName(
@@ -307,10 +310,10 @@ export default function App() {
           ? "Sepolia Testnet"
           : currentChainId === LOCALHOST_CHAIN_ID
           ? "Hardhat Localhost"
-          : network.name || `Chain ${currentChainId}`
+          : `Chain ${currentChainId}`
       );
 
-      setAccount(accounts[0] || "");
+      setAccount(Array.isArray(accounts) && accounts[0] ? accounts[0] : "");
 
       const resolved = resolveDefaultAddress(currentChainId);
       if (resolved) {
@@ -338,10 +341,10 @@ export default function App() {
   useEffect(() => {
     syncWalletState();
     const injected = getInjectedMetaMask(eip6963MetaMask);
-    if (!injected) return;
+    if (!injected || typeof injected.on !== "function") return;
 
     const handleAccountsChanged = (accounts) => {
-      setAccount(accounts[0] || "");
+      setAccount(Array.isArray(accounts) && accounts[0] ? accounts[0] : "");
       setAlert(null);
     };
     const handleChainChanged = () => {
@@ -380,33 +383,63 @@ export default function App() {
   };
 
   const connectWallet = async () => {
+    setConnecting(true);
+    setAlert(null);
     try {
       const injected = getInjectedMetaMask(eip6963MetaMask);
       if (!injected) {
         setAlert({
           type: "danger",
-          text: "MetaMask extension not detected in this browser. Please install/unlock MetaMask and refresh this page.",
+          text: "MetaMask extension was not detected in this browser tab. Make sure MetaMask is installed, enabled for this Chrome profile (not Incognito unless allowed), and open this app via http://localhost:5173.",
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      let accounts = await injected.request({ method: "eth_requestAccounts" });
+      if (!Array.isArray(accounts) || accounts.length === 0) {
+        await injected.request({
+          method: "wallet_requestPermissions",
+          params: [{ eth_accounts: {} }],
+        });
+        accounts = await injected.request({ method: "eth_accounts" });
+      }
+
+      const connected = Array.isArray(accounts) && accounts[0] ? accounts[0] : "";
+      if (!connected) {
+        setAlert({
+          type: "warning",
+          text: "No MetaMask account was selected. Please unlock MetaMask and select an account.",
         });
         return;
       }
-      const provider = new ethers.BrowserProvider(injected);
-      const accounts = await provider.send("eth_requestAccounts", []);
-      setAccount(accounts[0] || "");
+
+      setAccount(connected);
       await syncWalletState();
-      setAlert({ type: "success", text: `MetaMask connected: ${formatAddress(accounts[0])}` });
+      setAlert({ type: "success", text: `MetaMask connected: ${formatAddress(connected)}` });
     } catch (err) {
       setAlert({ type: "danger", text: extractErrorMessage(err) });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setConnecting(false);
     }
   };
 
   const switchToLocalhost = async () => {
     const injected = getInjectedMetaMask(eip6963MetaMask);
-    if (!injected) return;
+    if (!injected) {
+      setAlert({
+        type: "danger",
+        text: "MetaMask extension not detected. Install or unlock MetaMask first.",
+      });
+      return;
+    }
     try {
       await injected.request({
         method: "wallet_switchEthereumChain",
         params: [{ chainId: "0x7a69" }],
       });
+      await syncWalletState();
     } catch (err) {
       if (err.code === 4902) {
         try {
@@ -421,6 +454,7 @@ export default function App() {
               },
             ],
           });
+          await syncWalletState();
         } catch (addErr) {
           setAlert({ type: "danger", text: extractErrorMessage(addErr) });
         }
@@ -432,26 +466,38 @@ export default function App() {
 
   const switchToSepolia = async () => {
     const injected = getInjectedMetaMask(eip6963MetaMask);
-    if (!injected) return;
+    if (!injected) {
+      setAlert({
+        type: "danger",
+        text: "MetaMask extension not detected. Install or unlock MetaMask first.",
+      });
+      return;
+    }
     try {
       await injected.request({
         method: "wallet_switchEthereumChain",
         params: [{ chainId: "0xaa36a7" }],
       });
+      await syncWalletState();
     } catch (err) {
       if (err.code === 4902) {
-        await injected.request({
-          method: "wallet_addEthereumChain",
-          params: [
-            {
-              chainId: "0xaa36a7",
-              chainName: "Sepolia Testnet",
-              nativeCurrency: { name: "SepoliaETH", symbol: "ETH", decimals: 18 },
-              rpcUrls: ["https://rpc.sepolia.org"],
-              blockExplorerUrls: ["https://sepolia.etherscan.io"],
-            },
-          ],
-        });
+        try {
+          await injected.request({
+            method: "wallet_addEthereumChain",
+            params: [
+              {
+                chainId: "0xaa36a7",
+                chainName: "Sepolia Testnet",
+                nativeCurrency: { name: "SepoliaETH", symbol: "ETH", decimals: 18 },
+                rpcUrls: ["https://rpc.sepolia.org"],
+                blockExplorerUrls: ["https://sepolia.etherscan.io"],
+              },
+            ],
+          });
+          await syncWalletState();
+        } catch (addErr) {
+          setAlert({ type: "danger", text: extractErrorMessage(addErr) });
+        }
       } else {
         setAlert({ type: "danger", text: extractErrorMessage(err) });
       }
@@ -969,9 +1015,10 @@ export default function App() {
                 <button
                   type="button"
                   className="btn btn-mm-orange btn-sm px-3 py-2 text-nowrap"
+                  disabled={connecting}
                   onClick={connectWallet}
                 >
-                  Connect MetaMask
+                  {connecting ? "Connecting..." : "Connect MetaMask"}
                 </button>
               )}
 
