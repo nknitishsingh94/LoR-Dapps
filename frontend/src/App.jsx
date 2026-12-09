@@ -161,13 +161,20 @@ export default function App() {
 
   const isSepolia = Number(chainId) === SEPOLIA_CHAIN_ID;
 
+  const isLocalHostOrigin =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
   const getReadOnlyRpcUrl = useCallback(() => {
     if (import.meta.env.VITE_RPC_URL) return import.meta.env.VITE_RPC_URL;
+    if (!isLocalHostOrigin) {
+      return "https://ethereum-sepolia-rpc.publicnode.com";
+    }
     const targetChain = Number(chainId || contractArtifact.defaultChainId || LOCALHOST_CHAIN_ID);
     return targetChain === SEPOLIA_CHAIN_ID
-      ? "https://rpc.sepolia.org"
+      ? "https://ethereum-sepolia-rpc.publicnode.com"
       : "http://127.0.0.1:8545";
-  }, [chainId]);
+  }, [chainId, isLocalHostOrigin]);
 
   const getProviderAndSigner = useCallback(
     async (requireSigner = false) => {
@@ -285,7 +292,9 @@ export default function App() {
   const syncWalletState = useCallback(async () => {
     const injected = getInjectedMetaMask(eip6963MetaMask);
     if (!injected) {
-      const fallbackChainId = Number(contractArtifact.defaultChainId || LOCALHOST_CHAIN_ID);
+      const fallbackChainId = isLocalHostOrigin
+        ? Number(contractArtifact.defaultChainId || LOCALHOST_CHAIN_ID)
+        : SEPOLIA_CHAIN_ID;
       setChainId(fallbackChainId);
       setNetworkName(
         fallbackChainId === SEPOLIA_CHAIN_ID
@@ -333,10 +342,17 @@ export default function App() {
         setEip6963MetaMask(provider);
       }
     };
+    const onEthereumInitialized = () => {
+      syncWalletState();
+    };
     window.addEventListener("eip6963:announceProvider", onAnnounce);
+    window.addEventListener("ethereum#initialized", onEthereumInitialized);
     window.dispatchEvent(new Event("eip6963:requestProvider"));
-    return () => window.removeEventListener("eip6963:announceProvider", onAnnounce);
-  }, []);
+    return () => {
+      window.removeEventListener("eip6963:announceProvider", onAnnounce);
+      window.removeEventListener("ethereum#initialized", onEthereumInitialized);
+    };
+  }, [syncWalletState]);
 
   useEffect(() => {
     syncWalletState();
@@ -386,11 +402,13 @@ export default function App() {
     setConnecting(true);
     setAlert(null);
     try {
+      window.dispatchEvent(new Event("eip6963:requestProvider"));
       const injected = getInjectedMetaMask(eip6963MetaMask);
       if (!injected) {
         setAlert({
-          type: "danger",
-          text: "MetaMask extension was not detected in this browser tab. Make sure MetaMask is installed, enabled for this Chrome profile (not Incognito unless allowed), and open this app via http://localhost:5173.",
+          type: "warning",
+          text: "MetaMask was not detected in this browser. On desktop, install/enable the MetaMask Chrome extension (not in Incognito). On mobile, tap 'Open in MetaMask App' below.",
+          showMetaMaskLinks: true,
         });
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
@@ -422,6 +440,20 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setConnecting(false);
+    }
+  };
+
+  const switchAccount = async () => {
+    const injected = getInjectedMetaMask(eip6963MetaMask);
+    if (!injected) return;
+    try {
+      await injected.request({
+        method: "wallet_requestPermissions",
+        params: [{ eth_accounts: {} }],
+      });
+      await syncWalletState();
+    } catch (err) {
+      setAlert({ type: "danger", text: extractErrorMessage(err) });
     }
   };
 
@@ -999,7 +1031,12 @@ export default function App() {
               </div>
 
               {account ? (
-                <div className="wallet-pill d-flex align-items-center gap-2 text-dark">
+                <button
+                  type="button"
+                  className="wallet-pill d-flex align-items-center gap-2 text-dark"
+                  onClick={switchAccount}
+                  title="Click to switch MetaMask account"
+                >
                   <span className="mono-address fw-semibold">{formatAddress(account)}</span>
                   {isOwner && (
                     <span className="badge rounded-pill" style={{ background: "#F6851B" }}>
@@ -1010,7 +1047,7 @@ export default function App() {
                   {!isOwner && !isApprover && (
                     <span className="badge rounded-pill bg-dark">Student</span>
                   )}
-                </div>
+                </button>
               ) : (
                 <button
                   type="button"
@@ -1188,18 +1225,31 @@ export default function App() {
         <div className="container-fluid px-3 px-lg-5 mt-3">
           <div className="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0 rounded-4 shadow-sm">
             <div className="small">
-              <strong>Network mismatch:</strong> MetaMask is currently on{" "}
-              <strong>{networkName || `Chain ${chainId}`}</strong>, where no contract was found
-              at <span className="mono-address">{formatAddress(contractAddress)}</span>.
+              <strong>Contract not found on {networkName || `Chain ${chainId}`}:</strong>{" "}
+              {isLocalHostOrigin ? (
+                <>
+                  No contract found at{" "}
+                  <span className="mono-address">{formatAddress(contractAddress)}</span>. Switch to
+                  Hardhat (31337) or Sepolia.
+                </>
+              ) : (
+                <>
+                  This live site is on <strong>{window.location.host}</strong>. Deploy to Sepolia (
+                  <code>npm run deploy:sepolia</code>) or paste your Sepolia contract address in{" "}
+                  <strong>Explorer &rarr; Change Contract</strong>.
+                </>
+              )}
             </div>
-            <div className="d-flex gap-2">
-              <button
-                type="button"
-                className="btn btn-mm-orange btn-sm py-1 px-3"
-                onClick={switchToLocalhost}
-              >
-                Switch to Hardhat (31337)
-              </button>
+            <div className="d-flex flex-wrap gap-2">
+              {isLocalHostOrigin && (
+                <button
+                  type="button"
+                  className="btn btn-mm-orange btn-sm py-1 px-3"
+                  onClick={switchToLocalhost}
+                >
+                  Switch to Hardhat (31337)
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-mm-dark btn-sm py-1 px-3"
@@ -1216,11 +1266,31 @@ export default function App() {
       {alert && (
         <div className="container-fluid px-3 px-lg-5 mt-3">
           <div
-            className={`alert alert-${alert.type} d-flex justify-content-between align-items-center mb-0 rounded-4 shadow-sm`}
+            className={`alert alert-${alert.type} d-flex justify-content-between align-items-start gap-3 mb-0 rounded-4 shadow-sm`}
             role="alert"
           >
             <div>
               <span>{alert.text}</span>
+              {alert.showMetaMaskLinks && typeof window !== "undefined" && (
+                <div className="d-flex flex-wrap gap-2 mt-2">
+                  <a
+                    href={`https://metamask.app.link/dapp/${window.location.host}${window.location.pathname}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-mm-orange btn-sm py-1 px-3"
+                  >
+                    Open in MetaMask App ↗
+                  </a>
+                  <a
+                    href="https://metamask.io/download/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-mm-dark btn-sm py-1 px-3"
+                  >
+                    Install MetaMask Extension ↗
+                  </a>
+                </div>
+              )}
               {alert.txHash && (
                 <div className="small mt-1 mono-address">
                   Tx: {alert.txHash}{" "}
