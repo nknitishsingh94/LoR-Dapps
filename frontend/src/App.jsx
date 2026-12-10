@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ethers } from "ethers";
 import contractArtifact from "./contracts/LetterOfRecommendation.json";
-import { resolveIpfsUrl, uploadLoRToPinata } from "./utils/ipfs";
+import {
+  encodeLoRTextDataUri,
+  fetchLoRTextContent,
+  resolveIpfsUrl,
+  uploadLoRToPinata,
+} from "./utils/ipfs";
 
 const SEPOLIA_CHAIN_ID = 11155111;
 const LOCALHOST_CHAIN_ID = 31337;
@@ -148,11 +153,14 @@ export default function App() {
   const [checkApproverAddr, setCheckApproverAddr] = useState("");
   const [checkApproverResult, setCheckApproverResult] = useState(null);
 
-  // Feedback
+  // Feedback & Bonus State (Role Login + Inline LoR Text Viewer)
   const [busy, setBusy] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [uploadingIpfs, setUploadingIpfs] = useState(false);
   const [alert, setAlert] = useState(null);
+  const [authSession, setAuthSession] = useState(null);
+  const [lorPreview, setLorPreview] = useState({ studentId: null, text: "", error: "" });
+  const [loadingLorPreview, setLoadingLorPreview] = useState(false);
 
   const isOwner = useMemo(
     () => Boolean(account && ownerAddress && account.toLowerCase() === ownerAddress.toLowerCase()),
@@ -361,6 +369,7 @@ export default function App() {
 
     const handleAccountsChanged = (accounts) => {
       setAccount(Array.isArray(accounts) && accounts[0] ? accounts[0] : "");
+      setAuthSession(null);
       setAlert(null);
     };
     const handleChainChanged = () => {
@@ -668,6 +677,87 @@ export default function App() {
     }
   };
 
+  const handleEncodeDemoLoR = async () => {
+    setAlert(null);
+    try {
+      const uri = await encodeLoRTextDataUri({ text: lorText, file: lorFile });
+      setLorIpfsCid(uri);
+      setAlert({
+        type: "success",
+        text: "Encoded LoR text file ready to attach on-chain (no Pinata key required).",
+      });
+    } catch (err) {
+      setAlert({ type: "danger", text: extractErrorMessage(err) });
+    }
+  };
+
+  const handleReadLorText = async (student) => {
+    if (!student?.lorIpfsHash) return;
+    if (lorPreview.studentId === student.id && lorPreview.text) {
+      setLorPreview({ studentId: null, text: "", error: "" });
+      return;
+    }
+    setLoadingLorPreview(true);
+    setLorPreview({ studentId: student.id, text: "", error: "" });
+    try {
+      const text = await fetchLoRTextContent(student.lorIpfsHash);
+      setLorPreview({ studentId: student.id, text, error: "" });
+    } catch (err) {
+      setLorPreview({
+        studentId: student.id,
+        text: "",
+        error: extractErrorMessage(err),
+      });
+    } finally {
+      setLoadingLorPreview(false);
+    }
+  };
+
+  const handleRoleLogin = async (role) => {
+    setAlert(null);
+    try {
+      const { signer } = await getProviderAndSigner(true);
+      const addr = await signer.getAddress();
+
+      if (role === "faculty" && !isApprover) {
+        setAlert({
+          type: "warning",
+          text: `Wallet ${formatAddress(addr)} is not an authorized approver. Ask the contract owner to authorize it in Owner Admin first.`,
+        });
+        return;
+      }
+      if (role === "owner" && !isOwner) {
+        setAlert({
+          type: "warning",
+          text: `Wallet ${formatAddress(addr)} is not the contract owner (${formatAddress(ownerAddress)}).`,
+        });
+        return;
+      }
+
+      const timestamp = new Date().toISOString();
+      await signer.signMessage(
+        `Sign in to Letter of Recommendation DApp\nRole: ${role.toUpperCase()}\nWallet: ${addr}\nTime: ${timestamp}`
+      );
+
+      setAuthSession({ account: addr, role, signedAt: timestamp });
+      const targetTab =
+        role === "faculty" ? "faculty" : role === "owner" ? "admin" : "student";
+      setActiveTab(targetTab);
+      setViewMode("app");
+      setAlert({
+        type: "success",
+        text: `Signed in with MetaMask as ${role.toUpperCase()} (${formatAddress(addr)}).`,
+      });
+    } catch (err) {
+      setAlert({ type: "danger", text: extractErrorMessage(err) });
+    }
+  };
+
+  const handleLogout = () => {
+    setAuthSession(null);
+    setAlert({ type: "info", text: "Signed out of role session." });
+  };
+
   const handleApproveRecommendation = async (idToApprove, ipfsHashOverride = "") => {
     const id = Number(idToApprove);
     if (!id || id <= 0) {
@@ -872,16 +962,53 @@ export default function App() {
           </span>
         </div>
         {student.lorIpfsHash && (
-          <div className="d-flex justify-content-between align-items-center pt-1">
-            <span>IPFS LoR File</span>
-            <a
-              href={resolveIpfsUrl(student.lorIpfsHash)}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-sm btn-mm-orange py-0 px-2 mono-address"
-            >
-              Open IPFS ↗
-            </a>
+          <div className="pt-2">
+            <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+              <span>LoR Document</span>
+              <div className="d-flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary py-0 px-2"
+                  disabled={loadingLorPreview}
+                  onClick={() => handleReadLorText(student)}
+                >
+                  {loadingLorPreview && lorPreview.studentId === student.id
+                    ? "Loading..."
+                    : lorPreview.studentId === student.id && lorPreview.text
+                    ? "Hide Text"
+                    : "Read LoR Text"}
+                </button>
+                {!student.lorIpfsHash.startsWith("data:") && (
+                  <a
+                    href={resolveIpfsUrl(student.lorIpfsHash)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-sm btn-mm-orange py-0 px-2 mono-address"
+                  >
+                    Open IPFS ↗
+                  </a>
+                )}
+              </div>
+            </div>
+            {lorPreview.studentId === student.id && lorPreview.error && (
+              <div className="alert alert-warning small mt-2 mb-0 py-2">
+                {lorPreview.error}
+              </div>
+            )}
+            {lorPreview.studentId === student.id && lorPreview.text && (
+              <pre
+                className="mt-2 mb-0 p-2 rounded border small"
+                style={{
+                  whiteSpace: "pre-wrap",
+                  maxHeight: "180px",
+                  overflowY: "auto",
+                  background: dark ? "#0f1113" : "#ffffff",
+                  color: dark ? "#f8fafc" : "#121314",
+                }}
+              >
+                {lorPreview.text}
+              </pre>
+            )}
           </div>
         )}
       </div>
@@ -1737,6 +1864,65 @@ export default function App() {
             </div>
           </div>
 
+          {/* Role-Based Login Bar (Bonus) */}
+          <div className="mm-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <span className="fw-semibold small text-dark">Role Login View:</span>
+              {authSession ? (
+                <>
+                  <span className="badge rounded-pill bg-success px-3 py-2">
+                    Signed in as {authSession.role.toUpperCase()} ({formatAddress(authSession.account)})
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-mm-outline btn-sm py-1 px-3"
+                    onClick={handleLogout}
+                  >
+                    Logout
+                  </button>
+                </>
+              ) : (
+                <span className="small text-secondary">
+                  {account
+                    ? "Sign a quick MetaMask message to enter a role-verified view:"
+                    : "Connect MetaMask to sign in as Student, Faculty, or Owner."}
+                </span>
+              )}
+            </div>
+            <div className="d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  authSession?.role === "student" ? "btn-mm-dark" : "btn-mm-outline"
+                }`}
+                disabled={!account}
+                onClick={() => handleRoleLogin("student")}
+              >
+                Student Login
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  authSession?.role === "faculty" ? "btn-mm-dark" : "btn-mm-outline"
+                }`}
+                disabled={!account}
+                onClick={() => handleRoleLogin("faculty")}
+              >
+                Faculty Login
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  authSession?.role === "owner" ? "btn-mm-dark" : "btn-mm-outline"
+                }`}
+                disabled={!account}
+                onClick={() => handleRoleLogin("owner")}
+              >
+                Owner Login
+              </button>
+            </div>
+          </div>
+
           {/* Workspace Tabs */}
           <div className="mb-4">
             <ul className="nav mm-tabs">
@@ -1894,6 +2080,46 @@ export default function App() {
                         Connected wallet is not an authorized approver.
                       </div>
                     )}
+                  </div>
+                </div>
+
+                {/* Add Student directly accessible on main screen (Part C) */}
+                <div className="mm-card">
+                  <div className="mm-card-header">Add Student</div>
+                  <div className="card-body p-4">
+                    <form onSubmit={handleAddStudent} className="d-flex flex-column gap-2">
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Student Full Name"
+                        value={addForm.name}
+                        onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
+                        required
+                      />
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Course / Program"
+                        value={addForm.course}
+                        onChange={(e) => setAddForm({ ...addForm, course: e.target.value })}
+                        required
+                      />
+                      <input
+                        type="email"
+                        className="form-control"
+                        placeholder="Academic Email"
+                        value={addForm.email}
+                        onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
+                        required
+                      />
+                      <button
+                        type="submit"
+                        className="btn btn-mm-orange mt-1"
+                        disabled={busy || !account}
+                      >
+                        {busy ? "Processing..." : "Add Student"}
+                      </button>
+                    </form>
                   </div>
                 </div>
               </div>
@@ -2255,14 +2481,23 @@ export default function App() {
                           value={pinataJwt}
                           onChange={(e) => setPinataJwt(e.target.value)}
                         />
-                        <button
-                          type="button"
-                          className="btn btn-mm-dark btn-sm w-100"
-                          disabled={uploadingIpfs}
-                          onClick={handleUploadToIpfs}
-                        >
-                          {uploadingIpfs ? "Uploading to IPFS..." : "Upload LoR to IPFS"}
-                        </button>
+                        <div className="d-flex flex-column gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-mm-dark btn-sm w-100"
+                            disabled={uploadingIpfs}
+                            onClick={handleUploadToIpfs}
+                          >
+                            {uploadingIpfs ? "Uploading to IPFS..." : "Upload LoR to IPFS (Pinata)"}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-mm-outline btn-sm w-100"
+                            onClick={handleEncodeDemoLoR}
+                          >
+                            Attach LoR Text File (No API Key)
+                          </button>
+                        </div>
                       </div>
 
                       <button

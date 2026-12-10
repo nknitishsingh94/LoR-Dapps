@@ -16,11 +16,13 @@ A decentralized application (DApp) built with **Solidity**, **Hardhat**, **Sepol
 - Helper view methods: `getAllStudents()`, `getStudentCount()`, `getRecommendationStatus(uint256)`, `isApprover(address)`.
 
 ### React Frontend (`frontend/`)
-- MetaMask wallet connection with automatic account & network change detection (`ethers.js` v6).
-- **Overview & Lookup**: Search any student by ID, view all registered students, and perform quick Request/Approve actions.
-- **Role-Based Views** *(Bonus)*:
+- Live Demo: https://lo-r-dapps.vercel.app/ · Repository: https://github.com/nknitishsingh94/LoR-Dapps
+- MetaMask wallet connection (`ethers.js` v6) with EIP-6963 provider detection, account switching, and mobile deep-link support.
+- **Overview & Lookup**: Add students, search any student by ID, view all registered students, and perform quick Request/Approve actions.
+- **Role-Based Login Views** *(Bonus)*:
+  - **Wallet Signature Login (`personal_sign`)**: Sign in with MetaMask as **Student**, **Faculty (Authorized Approver)**, or **Owner**.
   - **Student Portal**: Register new students, submit LoR requests by ID, and track records registered from your wallet.
-  - **Faculty / Approver Portal**: Review the pending queue, approve requests, and optionally upload LoR text or files to **IPFS via Pinata** *(Bonus)*.
+  - **Faculty / Approver Portal**: Review the pending queue, approve requests, and upload/attach LoR text files to **IPFS via Pinata** (with inline text preview) *(Bonus)*.
   - **Owner Admin Panel**: Authorize/deauthorize approver addresses, check approver permissions, and view active approvers.
 
 ---
